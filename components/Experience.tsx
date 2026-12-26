@@ -28,6 +28,26 @@ export default function Experience({ streams, directorPhoto, children }: Props) 
   const [state, setState] = useState<"" | "ready" | "flat">("");
   const onReady = useCallback(() => setState("ready"), []);
   const onFail = useCallback(() => setState("flat"), []);
+  // The 3D scene is about 1 MB of script and seconds of main-thread work. Start it only once the page itself has
+  // loaded and the browser is idle, so the text, header and links are painted and usable first. The doors cover
+  // the stage until the scene has drawn, so this looks the same, just with a responsive page underneath.
+  const [load3d, setLoad3d] = useState(false);
+  useEffect(() => {
+    let idle = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const go = () => setLoad3d(true);
+    const whenIdle = () => {
+      if ("requestIdleCallback" in window) idle = requestIdleCallback(go, { timeout: 1200 });
+      else timer = setTimeout(go, 150);
+    };
+    if (document.readyState === "complete") whenIdle();
+    else window.addEventListener("load", whenIdle, { once: true });
+    return () => {
+      window.removeEventListener("load", whenIdle);
+      if (idle) cancelIdleCallback(idle);
+      clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     const panels = [...root.current!.querySelectorAll<HTMLElement>("[data-panel]")];
@@ -111,7 +131,7 @@ export default function Experience({ streams, directorPhoto, children }: Props) 
     <div ref={root} className={state}>
       <div className="stage" aria-hidden="true">
         <Guard onFail={onFail}>
-          <World streams={streams} directorPhoto={directorPhoto} onReady={onReady} />
+          {load3d && <World streams={streams} directorPhoto={directorPhoto} onReady={onReady} />}
         </Guard>
       </div>
       {/* Closed doors in front of the 3D stage until it has drawn. CSS only, so it moves before any script has loaded. */}
