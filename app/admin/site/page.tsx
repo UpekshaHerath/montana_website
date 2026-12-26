@@ -1,35 +1,86 @@
-import { ActionForm, PhotoField } from "@/components/admin/forms";
-import AdminPage from "@/components/admin/AdminPage";
+import { Suspense } from "react";
+import { ActionForm, CountedTextarea, PhotoField } from "@/components/admin/forms";
+import AdminPage, { PageHeader } from "@/components/admin/AdminPage";
+import { Field } from "@/components/admin/Field";
+import { FormSkeleton, InputSkeleton, LoadingRegion, PhotoFieldSkeleton, TextareaSkeleton } from "@/components/admin/skeletons";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import type { Settings } from "@/lib/site";
 import { adminSite, photoUrl } from "@/lib/supabase";
 import { saveSettings } from "../actions";
 
-async function SiteDetailsContent() {
-  const { settings: s } = await adminSite();
+type TextSetting = Exclude<keyof Settings, "director_photo">;
+
+function Section({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
-    <>
-      <div className="title"><h1>Site details</h1></div>
-      <ActionForm action={saveSettings} submit="Save details">
-        <h2>About us</h2>
-        <label>Heading<input name="about_heading" defaultValue={s.about_heading} maxLength={60} required /></label>
-        <label>About the institute<textarea name="about_body" defaultValue={s.about_body} maxLength={420} rows={4} /></label>
-        <label>Vision<textarea name="vision" defaultValue={s.vision} maxLength={200} rows={2} /></label>
-        <label>Mission<textarea name="mission" defaultValue={s.mission} maxLength={200} rows={2} /></label>
-        <h2>Director</h2>
-        <PhotoField key={s.director_photo} current={s.director_photo && photoUrl(s.director_photo)} />
-        <label>Name<input name="director_name" defaultValue={s.director_name} maxLength={80} /></label>
-        <label>Role<input name="director_role" defaultValue={s.director_role} maxLength={80} /></label>
-        <label>Message<textarea name="director_message" defaultValue={s.director_message} maxLength={420} rows={4} /></label>
-        <h2>Contact</h2>
-        <p>Leave a box empty to hide it on the site.</p>
-        <label>Phone<input name="phone" type="tel" defaultValue={s.phone} maxLength={30} /></label>
-        <label>WhatsApp number<input name="whatsapp" type="tel" defaultValue={s.whatsapp} maxLength={30} /></label>
-        <label>Email<input name="email" type="email" defaultValue={s.email} maxLength={120} /></label>
-        <label>Address<input name="address" defaultValue={s.address} maxLength={160} /></label>
-      </ActionForm>
-    </>
+    <Card className="gap-5">
+      <CardHeader>
+        <CardTitle>{title}</CardTitle>
+        {description && <CardDescription>{description}</CardDescription>}
+      </CardHeader>
+      <CardContent className="@container grid gap-4">{children}</CardContent>
+    </Card>
+  );
+}
+
+/** One layout for both states: without settings, every value is a placeholder. */
+function Sections({ s }: { s: Settings | null }) {
+  const line = (label: string, name: TextSetting, maxLength: number, props?: { type?: string; required?: boolean }) => (
+    <Field label={label}>{s ? <Input name={name} defaultValue={s[name]} maxLength={maxLength} {...props} /> : <InputSkeleton />}</Field>
+  );
+  const area = (label: string, name: TextSetting, maxLength: number, rows: number, chars: number) => (
+    <Field label={label}>
+      {s ? <CountedTextarea name={name} defaultValue={s[name]} maxLength={maxLength} rows={rows} /> : <TextareaSkeleton rows={rows} maxLength={maxLength} chars={chars} />}
+    </Field>
+  );
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-2 xl:grid-cols-3">
+      <Section title="About us">
+        {line("Heading", "about_heading", 60, { required: true })}
+        {area("About the institute", "about_body", 420, 4, 132)}
+        <div className="grid gap-4 @md:grid-cols-2">
+          {area("Vision", "vision", 200, 2, 58)}
+          {area("Mission", "mission", 200, 2, 91)}
+        </div>
+      </Section>
+      <Section title="Director">
+        {s ? <PhotoField key={s.director_photo} current={s.director_photo && photoUrl(s.director_photo)} /> : <PhotoFieldSkeleton />}
+        <div className="grid gap-4 @md:grid-cols-2">
+          {line("Name", "director_name", 80)}
+          {line("Role", "director_role", 80)}
+        </div>
+        {area("Message", "director_message", 420, 4, 135)}
+      </Section>
+      <Section title="Contact" description="Leave a box empty to hide it on the site.">
+        <div className="grid gap-4 @md:grid-cols-2">
+          {line("Phone", "phone", 30, { type: "tel" })}
+          {line("WhatsApp number", "whatsapp", 30, { type: "tel" })}
+        </div>
+        {line("Email", "email", 120, { type: "email" })}
+        {line("Address", "address", 160)}
+      </Section>
+    </div>
+  );
+}
+
+async function SiteDetailsContent() {
+  const { settings } = await adminSite();
+  return <ActionForm action={saveSettings} submit="Save changes" sticky hideUntilChanged><Sections s={settings} /></ActionForm>;
+}
+
+function Loading() {
+  return (
+    <LoadingRegion label="Loading site details">
+      <FormSkeleton submit="Save changes" hideUntilChanged><Sections s={null} /></FormSkeleton>
+    </LoadingRegion>
   );
 }
 
 export default function SiteDetails() {
-  return <AdminPage at="/admin/site"><SiteDetailsContent /></AdminPage>;
+  return (
+    <AdminPage at="/admin/site">
+      <PageHeader title="Site details" description="Text and contact details shown on the public site. Change anything and a save bar appears." />
+      <Suspense fallback={<Loading />}><SiteDetailsContent /></Suspense>
+    </AdminPage>
+  );
 }

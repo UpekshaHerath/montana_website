@@ -25,6 +25,19 @@ export type Settings = {
 };
 export type Site = { settings: Settings; streams: Stream[]; teachers: Teacher[] };
 
+export type PickSubject = Subject & { streams: string[] };
+
+/** Every subject once, with the names of the streams it is in. */
+export function pickSubjects(streams: Stream[]) {
+  const subjects = new Map<string, PickSubject>();
+  for (const s of streams) for (const x of s.subjects) {
+    const item = subjects.get(x.id) ?? { ...x, streams: [] };
+    item.streams.push(s.name);
+    subjects.set(x.id, item);
+  }
+  return [...subjects.values()];
+}
+
 export const map = {
   link: "https://www.google.com/maps/search/montana+institute/data=!4m2!3m1!1s0x3ae2fb949cfbfb89:0xbf84a212a10c990",
   embed: "https://maps.google.com/maps?cid=862520834941569424&z=16&hl=en&output=embed",

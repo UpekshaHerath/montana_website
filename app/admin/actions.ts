@@ -1,23 +1,44 @@
 "use server";
 
 import { updateTag } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connected, requireAdmin, userClient } from "@/lib/supabase";
+import { blockedFor, clearFailures, recordFailure } from "@/lib/throttle";
 import type { Settings } from "@/lib/site";
 
 export type Result = { error?: string; ok?: string } | null;
 
 const text = (f: FormData, name: string, max: number) => String(f.get(name) ?? "").trim().slice(0, max);
-const isId = (s: string) => /^[0-9a-f-]{36}$/i.test(s);
+const isId = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+const isEmail = (s: string) => /^[^\s@<>()",;:?&]+@[^\s@<>()",;:?&/]+\.[a-z]{2,}$/i.test(s);
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
+
+/** The visitor's address as Vercel reports it. */
+async function clientIp() {
+  const h = await headers();
+  return h.get("x-real-ip") ?? h.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+}
 
 export async function signIn(_: Result, form: FormData): Promise<Result> {
   if (!connected) return { error: "Supabase is not connected yet." };
+  const email = String(form.get("email") ?? "").trim().toLowerCase();
+  const password = String(form.get("password") ?? "");
+  if (!email || !password || email.length > 254 || password.length > 256) return { error: "That email or password is not right." };
+
+  const keys = [`ip:${await clientIp()}`, `email:${email}`];
+  const wait = blockedFor(keys);
+  if (wait) return { error: `Too many attempts. Try again in ${wait} minute${wait === 1 ? "" : "s"}.` };
+
   const db = await userClient();
-  const { error } = await db.auth.signInWithPassword({
-    email: String(form.get("email") ?? ""),
-    password: String(form.get("password") ?? ""),
-  });
-  if (error) return { error: error.status === 400 ? "That email or password is not right." : "Could not sign in. Try again in a minute." };
+  const { error } = await db.auth.signInWithPassword({ email, password });
+  if (error) {
+    recordFailure(keys);
+    await pause(400 + Math.random() * 400); // slows scripted guessing and hides timing differences
+    if (error.status === 429) return { error: "Too many attempts. Try again in a few minutes." };
+    return { error: error.status === 400 ? "That email or password is not right." : "Could not sign in. Try again in a minute." };
+  }
+  clearFailures(keys);
   redirect("/admin");
 }
 
@@ -75,6 +96,7 @@ export async function saveTeacher(_: Result, form: FormData): Promise<Result> {
 
 export async function deleteTeacher(id: string) {
   const db = await requireAdmin();
+  if (!isId(id)) throw new Error("Unknown teacher.");
   const { data } = await db.from("teachers").select("photo").eq("id", id).maybeSingle();
   const { error } = await db.rpc("delete_teacher", { p_id: id });
   if (error) throw new Error(error.message);
@@ -84,7 +106,8 @@ export async function deleteTeacher(id: string) {
 
 export async function moveTeacher(id: string, up: boolean) {
   const db = await requireAdmin();
-  const { error } = await db.rpc("move_teacher", { p_id: id, p_up: up });
+  if (!isId(id)) throw new Error("Unknown teacher.");
+  const { error } = await db.rpc("move_teacher", { p_id: id, p_up: up === true });
   if (error) throw new Error(error.message);
   updateTag("site");
 }
@@ -93,6 +116,10 @@ export async function saveSettings(_: Result, form: FormData): Promise<Result> {
   const db = await requireAdmin();
   const about_heading = text(form, "about_heading", 60);
   if (!about_heading) return { error: "Enter a heading for About Us." };
+  const email = text(form, "email", 120);
+  if (email && !isEmail(email)) return { error: "Enter a valid email address, or leave it empty." };
+  const phone = text(form, "phone", 30);
+  if (phone && !/^[0-9+()\-\s]+$/.test(phone)) return { error: "The phone number can only have digits, spaces, +, - and brackets." };
   const { data: current, error: unread } = await db.from("settings").select("director_photo").single();
   if (unread) return { error: `Not saved: ${unread.message}` };
   const old: string | null = current.director_photo;
@@ -107,9 +134,9 @@ export async function saveSettings(_: Result, form: FormData): Promise<Result> {
     director_role: text(form, "director_role", 80),
     director_message: text(form, "director_message", 420),
     director_photo: photo,
-    phone: text(form, "phone", 30),
+    phone,
     whatsapp: text(form, "whatsapp", 30).replace(/\D/g, "").replace(/^0(?=\d{9}$)/, "94"),
-    email: text(form, "email", 120),
+    email,
     address: text(form, "address", 160),
   };
   const { error } = await db.rpc("save_settings", { p });
@@ -122,6 +149,8 @@ export async function saveSettings(_: Result, form: FormData): Promise<Result> {
 export async function saveStream(_: Result, form: FormData): Promise<Result> {
   const db = await requireAdmin();
   const name = text(form, "name", 40);
+  const slug = text(form, "slug", 40);
+  if (!/^[a-z0-9-]+$/.test(slug)) return { error: "Unknown stream." };
   const ids = form.getAll("subject_id").map(String);
   const subjects = form
     .getAll("subject_name")
@@ -131,7 +160,7 @@ export async function saveStream(_: Result, form: FormData): Promise<Result> {
   if (!subjects.length) return { error: "A stream needs at least one subject." };
   if (subjects.length > 6) return { error: "A stream can show up to 6 subjects." };
   if (new Set(subjects.map((s) => s.name.toLowerCase())).size < subjects.length) return { error: "The same subject is listed twice." };
-  const { error } = await db.rpc("save_stream", { p_slug: text(form, "slug", 40), p_name: name, p_line: text(form, "line", 160), p_subjects: subjects });
+  const { error } = await db.rpc("save_stream", { p_slug: slug, p_name: name, p_line: text(form, "line", 160), p_subjects: subjects });
   if (error) return { error: error.code === "23505" ? "Another subject already has that name. Remove this one and add it by name instead." : `Not saved: ${error.message}` };
   updateTag("site");
   return { ok: "Saved. The site is updated." };

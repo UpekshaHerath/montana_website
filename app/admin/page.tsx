@@ -1,39 +1,38 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { DeleteButton } from "@/components/admin/forms";
-import AdminPage from "@/components/admin/AdminPage";
+import { Plus } from "lucide-react";
+import AdminPage, { PageHeader } from "@/components/admin/AdminPage";
+import { LoadingRegion } from "@/components/admin/skeletons";
+import { TeacherBrowser, TeacherBrowserSkeleton, type TeacherRow } from "@/components/admin/TeacherBrowser";
+import { Button } from "@/components/ui/button";
+import { Kbd } from "@/components/ui/kbd";
 import { adminSite, photoUrl } from "@/lib/supabase";
-import { deleteTeacher, moveTeacher } from "./actions";
 
 async function TeachersContent() {
   const { teachers, streams } = await adminSite();
-  const names = new Map(streams.flatMap((s) => s.subjects.map((x) => [x.id, x.name])));
-  return (
-    <>
-      <div className="title"><h1>Teachers</h1><Link className="btn" href="/admin/teacher/new">Add a teacher</Link></div>
-      {!teachers.length && <p>No teachers yet. Add the first one and they appear under their subject on the site.</p>}
-      <ul className="teacher-list">
-        {teachers.map((t, i) => (
-          <li key={t.id}>
-            {/* eslint-disable-next-line @next/next/no-img-element -- already resized on upload */}
-            {t.photo ? <img src={photoUrl(t.photo)} alt="" /> : <span className="blank" />}
-            <div className="who">
-              <strong>{t.name}</strong>
-              <span>{t.subjects.map((id) => names.get(id)).filter(Boolean).join(", ") || "Not shown: their subject is in no stream"}</span>
-              <span>{t.degree}</span>
-            </div>
-            <div className="tools">
-              <form action={moveTeacher.bind(null, t.id, true)}><button className="small" disabled={i === 0} aria-label={`Move ${t.name} up`}>↑</button></form>
-              <form action={moveTeacher.bind(null, t.id, false)}><button className="small" disabled={i === teachers.length - 1} aria-label={`Move ${t.name} down`}>↓</button></form>
-              <Link className="small" href={`/admin/teacher/${t.id}`}>Edit</Link>
-              <DeleteButton name={t.name} action={deleteTeacher.bind(null, t.id)} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </>
-  );
+  const subjects = new Map(streams.flatMap((s) => s.subjects.map((x) => [x.id, x])));
+  const rows: TeacherRow[] = teachers.map((t) => ({
+    id: t.id,
+    name: t.name,
+    degree: t.degree,
+    bio: t.bio,
+    photo: t.photo ? photoUrl(t.photo) : null,
+    subjects: t.subjects.flatMap((id) => subjects.get(id) ?? []),
+    streams: streams.filter((s) => s.subjects.some((x) => t.subjects.includes(x.id))).map((s) => s.slug),
+  }));
+  return <TeacherBrowser teachers={rows} streams={streams.map((s) => ({ slug: s.slug, name: s.name, subjects: s.subjects }))} />;
 }
 
 export default function Teachers() {
-  return <AdminPage at="/admin"><TeachersContent /></AdminPage>;
+  return (
+    <AdminPage at="/admin">
+      <PageHeader
+        title="Teachers"
+        description={<>Shown on the site under each subject they teach. Press <Kbd>/</Kbd> to search.</>}
+      >
+        <Button asChild><Link href="/admin/teacher/new"><Plus />Add a teacher</Link></Button>
+      </PageHeader>
+      <Suspense fallback={<LoadingRegion label="Loading teachers"><TeacherBrowserSkeleton /></LoadingRegion>}><TeachersContent /></Suspense>
+    </AdminPage>
+  );
 }

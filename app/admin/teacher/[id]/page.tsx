@@ -1,38 +1,41 @@
-import Link from "next/link";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ActionForm, PhotoField } from "@/components/admin/forms";
-import AdminPage from "@/components/admin/AdminPage";
-import { adminSite, photoUrl } from "@/lib/supabase";
-import { saveTeacher } from "../../actions";
+import AdminPage, { BackToTeachers, PageHeader } from "@/components/admin/AdminPage";
+import { LoadingRegion, TextSkeleton } from "@/components/admin/skeletons";
+import { SubjectPicker, SubjectPickerSkeleton } from "@/components/admin/SubjectPicker";
+import { TeacherForm } from "@/components/admin/TeacherForm";
+import { pickSubjects } from "@/lib/site";
+import { adminSite } from "@/lib/supabase";
 
-async function TeacherForm({ params }: PageProps<"/admin/teacher/[id]">) {
+type Props = PageProps<"/admin/teacher/[id]">;
+
+async function EditTeacherContent({ params }: Pick<Props, "params">) {
   const { id } = await params;
   const { teachers, streams } = await adminSite();
   const t = teachers.find((x) => x.id === id);
-  if (!t && id !== "new") notFound();
-  const subjects = [...new Map(streams.flatMap((s) => s.subjects.map((x) => [x.id, x.name]))).entries()];
+  if (!t) notFound();
   return (
     <>
-      <div className="title"><h1>{t ? `Edit ${t.name}` : "Add a teacher"}</h1><Link href="/admin">Back to teachers</Link></div>
-      <ActionForm action={saveTeacher} submit="Save teacher">
-        <input type="hidden" name="id" value={t?.id ?? ""} />
-        <PhotoField current={t?.photo ? photoUrl(t.photo) : null} />
-        <label>Name<input name="name" defaultValue={t?.name} maxLength={80} required /></label>
-        <label>Degree and qualifications<input name="degree" defaultValue={t?.degree} maxLength={160} /></label>
-        <label>Short introduction<textarea name="bio" defaultValue={t?.bio} maxLength={400} rows={4} /></label>
-        <fieldset>
-          <legend>Teaches</legend>
-          <div className="checks">
-            {subjects.map(([sid, name]) => (
-              <label key={sid}><input type="checkbox" name="subjects" value={sid} defaultChecked={t?.subjects.includes(sid)} />{name}</label>
-            ))}
-          </div>
-        </fieldset>
-      </ActionForm>
+      <PageHeader title={`Edit ${t.name}`} />
+      <TeacherForm teacher={t} picker={<SubjectPicker subjects={pickSubjects(streams)} initial={t.subjects} />} />
     </>
   );
 }
 
-export default function EditTeacher(props: PageProps<"/admin/teacher/[id]">) {
-  return <AdminPage at="/admin"><TeacherForm {...props} /></AdminPage>;
+function Loading() {
+  return (
+    <LoadingRegion label="Loading teacher">
+      <PageHeader title={<>Edit <TextSkeleton className="w-52" /></>} />
+      <TeacherForm teacher="loading" picker={<SubjectPickerSkeleton />} />
+    </LoadingRegion>
+  );
+}
+
+export default function EditTeacher({ params }: Props) {
+  return (
+    <AdminPage at="/admin">
+      <BackToTeachers />
+      <Suspense fallback={<Loading />}><EditTeacherContent params={params} /></Suspense>
+    </AdminPage>
+  );
 }

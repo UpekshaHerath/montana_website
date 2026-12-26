@@ -33,6 +33,31 @@ export default function Experience({ streams, directorPhoto, children }: Props) 
     const panels = [...root.current!.querySelectorAll<HTMLElement>("[data-panel]")];
     const pins = panels.map((p) => p.querySelector<HTMLElement>("[data-pin]")!);
     const bar = document.querySelector<HTMLElement>("[data-progress]");
+    // Header links: each panel maps to the link for its section (every stream panel to "Streams", the hero to none).
+    const links = [...document.querySelectorAll<HTMLAnchorElement>("[data-nav]")];
+    const navOf = panels.map((p) => (p.dataset.steps ? "streams" : p.querySelector(".anchor")?.id ?? ""));
+    let current: string | undefined;
+    /** After a header click, that link stays marked until the scroll it started has finished. */
+    let target: string | null = null;
+    let release: ReturnType<typeof setTimeout> | undefined;
+    const mark = (key: string) => {
+      if (key === current) return;
+      current = key;
+      links.forEach((a) => (a.dataset.nav === key ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current")));
+    };
+    const onNavClick = (e: MouseEvent) => {
+      const key = (e.currentTarget as HTMLElement).dataset.nav!;
+      target = key;
+      mark(key);
+      clearTimeout(release);
+      release = setTimeout(() => { target = null; update(); }, 1500); // in case "scrollend" never comes
+    };
+    const onScrollEnd = () => {
+      if (!target) return;
+      clearTimeout(release);
+      target = null;
+      update();
+    };
     let vh = 1;
     let max = 1;
     // The camera rests from start to end; the text stays for another "hold" on both sides.
@@ -52,6 +77,8 @@ export default function Experience({ streams, directorPhoto, children }: Props) 
         pins[k].style.opacity = String(Math.min(1, Math.max(0, 1 - over / (vh * 0.35))));
       });
       if (bar) bar.style.transform = `scaleX(${y / max})`;
+      // The section in view is the stop the camera is nearest to.
+      if (!target) mark(navOf[Math.min(panels.length - 1, Math.round(scroll.u))] ?? "");
     };
     const measure = () => {
       vh = window.innerHeight;
@@ -69,9 +96,14 @@ export default function Experience({ streams, directorPhoto, children }: Props) 
     measure();
     window.addEventListener("scroll", update, { passive: true });
     window.addEventListener("resize", measure);
+    window.addEventListener("scrollend", onScrollEnd);
+    links.forEach((a) => a.addEventListener("click", onNavClick));
     return () => {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", measure);
+      window.removeEventListener("scrollend", onScrollEnd);
+      links.forEach((a) => a.removeEventListener("click", onNavClick));
+      clearTimeout(release);
     };
   }, [state]);
 
