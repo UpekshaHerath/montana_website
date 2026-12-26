@@ -3,14 +3,16 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cacheLife, cacheTag, io } from "next/cache";
 import { cookies } from "next/headers";
+import { cache } from "react";
 import { redirect } from "next/navigation";
+import { authCookieOptions } from "./auth-cookies";
 import { sampleSite, type Site } from "./site";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 export const connected = Boolean(url && key);
 
-export const photoUrl = (photo: string) => `${url}/storage/v1/object/public/teachers/${photo}`;
+export const photoUrl = (photo: string) => `${url}/storage/v1/object/public/teachers/${encodeURIComponent(photo)}`;
 
 /** Public content. Cached until an admin saves something (updateTag("site") in app/admin/actions.ts). */
 export async function getSite(): Promise<Site> {
@@ -28,6 +30,7 @@ export async function userClient() {
   const jar = await cookies();
   await io(); // Supabase checks the clock for session expiry, which must not happen while prefetching.
   return createServerClient(url!, key!, {
+    cookieOptions: authCookieOptions,
     cookies: {
       getAll: () => jar.getAll(),
       setAll: (list) => {
@@ -52,10 +55,10 @@ export async function requireAdmin() {
   return db;
 }
 
-/** Uncached content for the admin panel. */
-export async function adminSite() {
+/** Uncached content for the admin panel. Loaded once per request, however many parts of the page ask. */
+export const adminSite = cache(async () => {
   const db = await requireAdmin();
   const { data, error } = await db.rpc("get_site");
   if (error) throw new Error(error.message);
   return data as Site;
-}
+});

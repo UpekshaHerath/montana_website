@@ -34,12 +34,13 @@ export default async function Home() {
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimise */}
           <img src="/logo-word.svg" alt="" width={106} height={36} />
         </a>
+        {/* data-nav names the sections each link stands for; Experience marks the one in view with aria-current. */}
         <nav aria-label="Main">
-          <a href="#about">About</a>
-          <a href="#physical-science">Streams</a>
-          <a href="#teaching">Teaching</a>
-          <a href="#director">Director</a>
-          <a href="#contact" className="nav-cta">Contact</a>
+          <a href="#about" data-nav="about">About</a>
+          <a href={`#${streams[0]?.slug ?? "physical-science"}`} data-nav="streams">Streams</a>
+          <a href="#teaching" data-nav="teaching">Teaching</a>
+          <a href="#director" data-nav="director">Director</a>
+          <a href="#contact" data-nav="contact" className="nav-cta">Contact</a>
         </nav>
         <i className="progress" data-progress />
       </header>

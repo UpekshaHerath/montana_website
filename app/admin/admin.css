@@ -1,54 +1,64 @@
-.admin { min-height: 100vh; background: var(--paper); }
-.admin main { max-width: 820px; margin: 0 auto; padding: 36px 20px 80px; pointer-events: auto; }
-.admin h1 { font-size: 2rem; line-height: 1.15; color: var(--navy); }
-.admin h2 { margin-top: 30px; font-size: 1.35rem; color: var(--navy); }
-.admin .wait { padding: 80px 20px; text-align: center; }
-.admin-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px clamp(16px, 4vw, 40px); background: #fff; border-bottom: 3px solid var(--amber); }
-.admin-bar nav { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-right: auto; }
-.admin-bar nav a { padding: 6px 0; font-weight: 600; text-decoration: none; }
-.admin-bar nav a[aria-current] { box-shadow: inset 0 -3px var(--navy); }
-.admin .title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 22px; }
+/* Admin only: Tailwind v4 + shadcn/ui theme. The public site does not load this file. */
+@import "tailwindcss";
+@import "tw-animate-css";
 
-.admin label, .admin legend { display: block; font-weight: 700; color: var(--navy); }
-.admin form > label, .admin fieldset, .photo-field { margin-top: 18px; }
-.admin input:not([type=checkbox], [type=file]), .admin textarea {
-  display: block; width: 100%; margin-top: 6px; padding: 11px 12px; border: 1px solid #8593ad; border-radius: 6px;
-  background: #fff; color: var(--ink); font: 500 1rem/1.5 var(--font-text), sans-serif;
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--amber);
 }
-.admin textarea { resize: vertical; }
-.admin fieldset { border: 0; }
-.checks { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 14px; margin-top: 8px; }
-.checks label { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-weight: 500; }
-.checks input { width: 20px; height: 20px; accent-color: var(--navy); }
-.form-end { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 26px; }
-.admin button { font: inherit; cursor: pointer; border: 0; }
-.admin button:disabled { opacity: .45; cursor: default; }
-.admin .btn { font-weight: 700; }
-.admin .link { background: none; padding: 6px 0; color: var(--navy); font-weight: 600; text-decoration: underline; }
-.admin .small { display: inline-block; padding: 7px 12px; border-radius: 6px; background: #e1e7f1; color: var(--navy); font-size: .95rem; font-weight: 600; text-decoration: none; white-space: nowrap; }
-.admin .small:hover:not(:disabled) { background: #cdd7e8; }
-.admin .danger, .admin .danger:hover:not(:disabled) { background: #a8281a; color: #fff; }
-.bad { color: #a8281a; font-weight: 600; }
-.good { color: #17663a; font-weight: 600; }
-.note { margin-top: 14px; padding: 12px 14px; border-radius: 6px; background: #ffedc9; }
 
-.photo-field { display: flex; gap: 20px; align-items: center; }
-.photo-field img, .photo-field > span { flex: none; width: 120px; height: 150px; border-radius: 6px; object-fit: cover; object-position: 50% 20%; background: #dde4ee; display: grid; place-items: center; }
-.photo-field small { display: block; margin-top: 4px; }
-.photo-field input { max-width: 100%; margin-top: 6px; font: inherit; }
+/* shadcn neutral palette; primary is the Montana navy. */
+:root {
+  --radius: 0.625rem;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.29 0.12 262);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.527 0.154 150.069);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+}
 
-.teacher-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 0; border-top: 1px solid rgb(0 35 91 / .18); }
-.teacher-list img, .teacher-list .blank { width: 56px; height: 68px; border-radius: 6px; object-fit: cover; object-position: 50% 20%; background: #dde4ee; }
-.who { flex: 1 1 220px; min-width: 0; }
-.who strong, .who span { display: block; overflow-wrap: anywhere; }
-.who strong { color: var(--navy); font-size: 1.1rem; }
-.tools, .confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@layer base {
+  * { @apply border-border outline-ring/50; }
+}
 
-.admin details { margin-top: 14px; padding: 14px 18px; border-radius: 6px; background: #fff; }
-.admin summary { font: 700 1.2rem var(--font-display), sans-serif; color: var(--navy); cursor: pointer; }
-.subject-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
-.admin .subject-row input { margin: 0; min-width: 0; }
-
-.admin .login { max-width: 420px; padding-top: 12vh; }
-.login h1 { margin-top: 14px; }
-.login .btn { width: 100%; }
+/* globals.css sets main { pointer-events: none } for the 3D page, unlayered, so it must be undone here unlayered too. */
+.admin main { pointer-events: auto; }

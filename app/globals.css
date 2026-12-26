@@ -7,13 +7,16 @@
   --bar: 64px;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; background: var(--paper); }
-body { color: var(--ink); font: 500 1.0625rem/1.6 var(--font-text), sans-serif; -webkit-font-smoothing: antialiased; }
-h1, h2, h3 { font-family: var(--font-display), sans-serif; text-wrap: balance; }
-a { color: inherit; }
-:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
-ul, ol { list-style: none; }
+/* Layered so Tailwind utilities on the admin screens can override these resets. */
+@layer base {
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; background: var(--paper); }
+  body { color: var(--ink); font: 500 1.0625rem/1.6 var(--font-text), sans-serif; -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--font-display), sans-serif; text-wrap: balance; }
+  a { color: inherit; }
+  :focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; border-radius: 4px; }
+  ul, ol { list-style: none; }
+}
 
 /* header */
 .bar {
@@ -28,6 +31,9 @@ ul, ol { list-style: none; }
 .bar nav a:hover { text-decoration: underline; text-decoration-color: var(--amber); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .bar nav .nav-cta { background: var(--navy); color: #fff; padding: 8px 18px; border-radius: 6px; }
 .bar nav .nav-cta:hover { background: #003486; text-decoration: none; }
+/* The section in view (set by components/Experience.tsx). */
+.bar nav a[aria-current] { color: var(--navy); text-decoration: underline; text-decoration-color: var(--amber); text-decoration-thickness: 3px; text-underline-offset: 6px; }
+.bar nav .nav-cta[aria-current] { color: #fff; text-decoration: none; box-shadow: 0 0 0 3px #fff, 0 0 0 5px var(--amber); }
 .progress { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: var(--amber); transform: scaleX(0); transform-origin: left; }
 
 /* 3D stage */

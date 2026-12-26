@@ -1,29 +1,25 @@
-import { ActionForm, SubjectRows } from "@/components/admin/forms";
-import AdminPage from "@/components/admin/AdminPage";
+import { Suspense } from "react";
+import AdminPage, { PageHeader } from "@/components/admin/AdminPage";
+import { LoadingRegion } from "@/components/admin/skeletons";
+import { StreamsBrowser, StreamsBrowserSkeleton } from "@/components/admin/StreamsBrowser";
 import { adminSite } from "@/lib/supabase";
-import { saveStream } from "../actions";
 
 async function StreamsContent() {
-  const { streams } = await adminSite();
-  return (
-    <>
-      <div className="title"><h1>Streams and subjects</h1></div>
-      <p>To put one subject in two streams, add it to both with the same name. It keeps the same teachers.</p>
-      {streams.map((s) => (
-        <details key={s.slug}>
-          <summary>{s.name}</summary>
-          <ActionForm action={saveStream} submit="Save stream">
-            <input type="hidden" name="slug" value={s.slug} />
-            <label>Stream name<input name="name" defaultValue={s.name} maxLength={40} required /></label>
-            <label>Description<input name="line" defaultValue={s.line} maxLength={160} /></label>
-            <SubjectRows key={s.subjects.map((x) => x.id + x.name).join()} initial={s.subjects} />
-          </ActionForm>
-        </details>
-      ))}
-    </>
+  const { streams, teachers } = await adminSite();
+  const teachersPer = Object.fromEntries(
+    streams.map((s) => [s.slug, teachers.filter((t) => s.subjects.some((x) => t.subjects.includes(x.id))).length]),
   );
+  return <StreamsBrowser streams={streams} teachersPer={teachersPer} />;
 }
 
 export default function Streams() {
-  return <AdminPage at="/admin/streams"><StreamsContent /></AdminPage>;
+  return (
+    <AdminPage at="/admin/streams">
+      <PageHeader
+        title="Streams and subjects"
+        description="To put one subject in two streams, add it to both with the same name. It keeps the same teachers. Each stream saves on its own."
+      />
+      <Suspense fallback={<LoadingRegion label="Loading streams"><StreamsBrowserSkeleton /></LoadingRegion>}><StreamsContent /></Suspense>
+    </AdminPage>
+  );
 }
