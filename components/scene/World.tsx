@@ -1,8 +1,8 @@
 "use client";
 
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useRef, useState } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Suspense, useLayoutEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Stream } from "@/lib/site";
 import Exhibits from "./Exhibits";
@@ -42,6 +42,24 @@ function Ready({ onReady }: { onReady: () => void }) {
   return null;
 }
 
+/**
+ * Compiles every shader in the scene before the first frame draws it. With the browser's parallel shader compile
+ * (most GPUs), this happens off the main thread instead of freezing the page for the first frame. The doors stay
+ * closed until <Ready> sees drawn frames, so nothing is visible meanwhile.
+ */
+function Precompile() {
+  const { gl, scene, camera, setFrameloop } = useThree();
+  useLayoutEffect(() => {
+    let live = true;
+    setFrameloop("never");
+    gl.compileAsync(scene, camera)
+      .catch(() => {}) // drawing compiles anything left over, as before
+      .finally(() => { if (live) setFrameloop("always"); });
+    return () => { live = false; setFrameloop("always"); };
+  }, [gl, scene, camera, setFrameloop]);
+  return null;
+}
+
 type Props = { streams: Stream[]; directorPhoto: string | null; onReady: () => void };
 
 export default function World({ streams, directorPhoto, onReady }: Props) {
@@ -71,6 +89,7 @@ export default function World({ streams, directorPhoto, onReady }: Props) {
         <Zone from={99} to={-1}><Facade streams={streams} /></Zone>
         <Rooms directorPhoto={directorPhoto} />
         <Exhibits />
+        <Precompile />
         <Ready onReady={onReady} />
       </Suspense>
     </Canvas>

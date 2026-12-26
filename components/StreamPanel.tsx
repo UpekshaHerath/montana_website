@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { streamTrack, useStep } from "@/lib/scroll";
 
 export type Card = { id: string; name: string; degree: string; bio: string; photo: string | null };
@@ -18,6 +18,16 @@ export default function StreamPanel({ index, slug, name, line, subjects }: Props
     s.teachers.length ? s.teachers.map((teacher, at) => ({ subject, at, teacher })) : [{ subject, at: 0 }],
   );
   const now = cards[step];
+
+  // Photos load when this stream is within about a screen and a half, not all at once with the page: the sticky
+  // layout keeps every card near the top, so the browser's own lazy loading would fetch them all straight away.
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const el = root.current!;
+    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) { setNear(true); seen.disconnect(); } }, { rootMargin: "150% 0px" });
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, []);
 
   const show = (subject: number) => {
     const t = streamTrack(root.current!);
@@ -56,8 +66,10 @@ export default function StreamPanel({ index, slug, name, line, subjects }: Props
             return t ? (
               <article key={id + t.id} className="card" data-state={state}>
                 <div className="face">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- resized on upload */}
-                  {t.photo ? <img src={t.photo} alt={t.name} loading="lazy" draggable={false} /> : <span aria-hidden="true">{initials(t.name)}</span>}
+                  {t.photo ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- resized on upload
+                    near ? <img src={t.photo} alt={t.name} decoding="async" draggable={false} /> : <noscript><img src={t.photo} alt={t.name} /></noscript>
+                  ) : <span aria-hidden="true">{initials(t.name)}</span>}
                 </div>
                 <div className="info">
                   <p className="teaches">{teaches}</p>
