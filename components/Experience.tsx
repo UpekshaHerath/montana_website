@@ -114,7 +114,16 @@ export default function Experience({ streams, directorPhoto, children }: Props) 
           <World streams={streams} directorPhoto={directorPhoto} onReady={onReady} />
         </Guard>
       </div>
-      <div className="loader" role="status">{state === "" && "Opening the doors"}</div>
+      {/* Closed doors in front of the 3D stage until it has drawn. CSS only, so it moves before any script has loaded. */}
+      <div className="loader">
+        <i className="door" />
+        <i className="door" />
+        <div className="opening">
+          <i className="mark" />
+          <i className="track" />
+          <p role="status">{state === "" && "Opening the doors"}</p>
+        </div>
+      </div>
       <main>{children}</main>
       <noscript>
         <style>{`.loader,.stage{display:none}.hero .pin{background:#00235b}`}</style>

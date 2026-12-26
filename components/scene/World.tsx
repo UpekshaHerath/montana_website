@@ -2,7 +2,7 @@
 
 import { Environment, Lightformer, PerformanceMonitor } from "@react-three/drei";
 import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import * as THREE from "three";
 import type { Stream } from "@/lib/site";
 import Exhibits from "./Exhibits";
@@ -32,9 +32,13 @@ function Sky() {
   );
 }
 
-/** Mounts only once every texture and logo in the Suspense boundary has loaded. */
+/**
+ * Mounts only once every texture and logo in the Suspense boundary has loaded, then waits for two drawn frames:
+ * the first one compiles the shaders and can take a while, so the doors must stay closed until it is done.
+ */
 function Ready({ onReady }: { onReady: () => void }) {
-  useEffect(onReady, [onReady]);
+  const frames = useRef(0);
+  useFrame(() => { if (++frames.current === 3) onReady(); });
   return null;
 }
 
